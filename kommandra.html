@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KOMMANDRA - Local AI</title>
+    <style>
+        :root {
+            --primary: #7c3aed;
+            --primary-dark: #5b21b6;
+            --bg-dark: #0f172a;
+            --bg-darker: #020617;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg-darker);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            background: var(--primary);
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .logo { font-size: 1.5rem; font-weight: 700; }
+        .logo-icon {
+            width: 40px; height: 40px;
+            background: white; color: var(--primary);
+            border-radius: 50%; display: flex;
+            align-items: center; justify-content: center;
+            font-weight: bold;
+        }
+        .nav-buttons { display: flex; gap: 10px; }
+        .nav-btn {
+            padding: 8px 16px; background: rgba(255,255,255,0.1);
+            border: none; border-radius: 6px; color: white;
+            cursor: pointer; font-size: 0.9rem;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.2); }
+        .nav-btn.active { background: white; color: var(--primary); }
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .chat-container {
+            flex: 1;
+            background: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            padding: 15px 20px;
+            background: var(--bg-darker);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .chat-title { font-weight: 600; }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+        }
+        .message.user {
+            align-self: flex-end;
+            background: var(--primary);
+            color: white;
+            border-bottom-right-radius: 0;
+        }
+        .message.ai {
+            align-self: flex-start;
+            background: var(--bg-darker);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 0;
+        }
+        .message.system {
+            align-self: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 20px;
+        }
+        .chat-input-container {
+            padding: 20px;
+            background: var(--bg-darker);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+        }
+        .chat-input {
+            flex: 1;
+            padding: 12px 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 1rem;
+            resize: none;
+            min-height: 44px;
+            max-height: 200px;
+            font-family: inherit;
+        }
+        .chat-input:focus { outline: none; border-color: var(--primary); }
+        .chat-input::placeholder { color: var(--text-secondary); }
+        .send-btn {
+            padding: 12px 24px;
+            background: var(--primary);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .send-btn:hover { background: var(--primary-dark); }
+        .send-btn:disabled { background: var(--bg-card); cursor: not-allowed; }
+        .typing-indicator { display: flex; gap: 5px; padding: 15px; background: var(--bg-darker); border-radius: 12px; border: 1px solid var(--border-color); align-self: flex-start; }
+        .typing-dot { width: 8px; height: 8px; background: var(--text-secondary); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        .feedback { display: flex; gap: 10px; margin-top: 10px; align-self: flex-end; }
+        .feedback-btn {
+            padding: 5px 10px;
+            background: var(--bg-card);
+            border: none;
+            border-radius: 5px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .feedback-btn:hover { background: var(--primary); color: white; }
+        .notification {
+            position: fixed;
+            bottom: 20px; right: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            z-index: 2000;
+            display: none;
+            max-width: 350px;
+        }
+        .notification.active { display: block; animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
+        .stats-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 0.8rem; color: var(--text-secondary); text-transform: uppercase; }
+        .welcome-message {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+        .welcome-icon {
+            width: 80px; height: 80px;
+            background: linear-gradient(135deg, var(--primary), #ec4899);
+            border-radius: 50%; display: flex;
+            align-items: center; justify-content: center;
+            margin: 0 auto 20px; font-size: 2.5rem;
+        }
+        .welcome-title { font-size: 1.5rem; font-weight: 600; color: var(--text-primary); margin-bottom: 10px; }
+        @media (max-width: 768px) {
+            .stats-panel { grid-template-columns: repeat(2, 1fr); }
+            .message { max-width: 90%; }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo-icon">K</div>
+        <span class="logo">KOMMANDRA</span>
+        <div class="nav-buttons">
+            <button class="nav-btn active" data-tab="chat">Chat</button>
+            <button class="nav-btn" data-tab="stats">Stats</button>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="welcome-message" id="welcomeMessage">
+            <div class="welcome-icon">🤖</div>
+            <div class="welcome-title">Welcome to KOMMANDRA AI</div>
+            <div style="margin-bottom: 20px;">Your private, local AI agent with real learning</div>
+            <button class="nav-btn" id="startChatBtn" style="padding: 12px 24px; font-size: 1rem;">Start Chatting</button>
+            <div style="margin-top: 20px; font-size: 0.85rem; color: var(--text-secondary);">
+                <strong>Zero Trust • Zero Leakage • 100% Local</strong><br>
+                No third-party dependencies • No internet required
+            </div>
+        </div>
+
+        <div class="stats-panel" id="statsPanel" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-value" id="memoryCount">0</div>
+                <div class="stat-label">Memories</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalMessages">0</div>
+                <div class="stat-label">Messages</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="learningScore">0%</div>
+                <div class="stat-label">Learning</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="storageUsed">0KB</div>
+                <div class="stat-label">Storage</div>
+            </div>
+        </div>
+
+        <div class="chat-container" id="chatContainer" style="display: none;">
+            <div class="chat-header">
+                <div class="chat-title">Chat with KOMMANDRA</div>
+            </div>
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-input-container">
+                <textarea class="chat-input" id="chatInput" placeholder="Type your message... (Ctrl+Enter to send)" rows="1"></textarea>
+                <button class="send-btn" id="sendBtn">Send</button>
+            </div>
+        </div>
+    </main>
+
+    <div class="notification" id="notification">
+        <div id="notificationTitle"></div>
+        <div id="notificationMessage"></div>
+    </div>
+
+    <script>
+        // Configuration
+        const CONFIG = {
+            appName: 'KOMMANDRA',
+            version: '1.0.0',
+            storageKey: 'KOMMANDRA_AI_DATA',
+            maxMemorySize: 5000,
+            knnK: 5,
+            markovOrder: 2
+        };
+
+        // State
+        let state = {
+            currentProject: 'default',
+            messages: [],
+            memories: [],
+            knnMemory: [],
+            markovChains: {},
+            decisionTree: {},
+            reinforcement: {},
+            projects: {},
+            stats: { totalMessages: 0, totalMemories: 0, learningScore: 0 }
+        };
+
+        // DOM Elements
+        const elements = {
+            welcomeMessage: document.getElementById('welcomeMessage'),
+            chatContainer: document.getElementById('chatContainer'),
+            statsPanel: document.getElementById('statsPanel'),
+            chatMessages: document.getElementById('chatMessages'),
+            chatInput: document.getElementById('chatInput'),
+            sendBtn: document.getElementById('sendBtn'),
+            startChatBtn: document.getElementById('startChatBtn'),
+            memoryCount: document.getElementById('memoryCount'),
+            totalMessages: document.getElementById('totalMessages'),
+            learningScore: document.getElementById('learningScore'),
+            storageUsed: document.getElementById('storageUsed'),
+            notification: document.getElementById('notification'),
+            notificationTitle: document.getElementById('notificationTitle'),
+            notificationMessage: document.getElementById('notificationMessage')
+        };
+
+        // Initialize
+        function init() {
+            loadData();
+            setupEventListeners();
+            updateUI();
+            showNotification('Ready!', 'Your local AI is ready to learn.', 'success');
+        }
+
+        function loadData() {
+            const savedData = localStorage.getItem(CONFIG.storageKey);
+            if (savedData) {
+                try {
+                    const data = JSON.parse(savedData);
+                    state = { ...state, ...data };
+                    if (!state.projects[state.currentProject]) {
+                        state.projects[state.currentProject] = { messages: [], memories: [], createdAt: Date.now() };
+                    }
+                } catch (e) {
+                    console.error('Error loading data:', e);
+                }
+            } else {
+                state.projects[state.currentProject] = { messages: [], memories: [], createdAt: Date.now() };
+            }
+            rebuildLearningStructures();
+        }
+
+        function saveData() {
+            try {
+                const data = {
+                    currentProject: state.currentProject,
+                    projects: state.projects,
+                    memories: state.memories,
+                    stats: state.stats
+                };
+                localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+                updateStorageUsed();
+            } catch (e) {
+                console.error('Error saving data:', e);
+            }
+        }
+
+        function rebuildLearningStructures() {
+            state.knnMemory = [];
+            state.markovChains = {};
+            state.decisionTree = {};
+
+            state.memories.forEach(memory => {
+                state.knnMemory.push({
+                    query: memory.query,
+                    response: memory.response,
+                    project: memory.project,
+                    timestamp: memory.timestamp,
+                    weight: memory.weight || 1
+                });
+
+                const words = memory.query.toLowerCase().split(/\s+/);
+                for (let i = 0; i < words.length - CONFIG.markovOrder; i++) {
+                    const context = words.slice(i, i + CONFIG.markovOrder).join(' ');
+                    const nextWord = words[i + CONFIG.markovOrder];
+                    if (!state.markovChains[context]) state.markovChains[context] = [];
+                    state.markovChains[context].push(nextWord);
+                }
+
+                const category = memory.project || 'general';
+                if (!state.decisionTree[category]) state.decisionTree[category] = [];
+                state.decisionTree[category].push({ query: memory.query, response: memory.response });
+            });
+        }
+
+        function updateStorageUsed() {
+            try {
+                let total = 0;
+                for (let key in localStorage) {
+                    if (key.startsWith('KOMMANDRA')) {
+                        total += localStorage[key].length * 2;
+                    }
+                }
+                elements.storageUsed.textContent = Math.round(total / 1024) + 'KB';
+            } catch (e) {
+                elements.storageUsed.textContent = 'N/A';
+            }
+        }
+
+        function setupEventListeners() {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+            elements.sendBtn.addEventListener('click', sendMessage);
+            elements.chatInput.addEventListener('keydown', handleKeyDown);
+            elements.chatInput.addEventListener('input', autoResizeTextarea);
+            elements.startChatBtn.addEventListener('click', () => {
+                elements.welcomeMessage.style.display = 'none';
+                elements.chatContainer.style.display = 'flex';
+                elements.chatInput.focus();
+            });
+        }
+
+        function switchTab(tab) {
+            elements.chatContainer.style.display = 'none';
+            elements.statsPanel.style.display = 'none';
+            elements.welcomeMessage.style.display = 'none';
+
+            if (tab === 'chat') {
+                elements.chatContainer.style.display = 'flex';
+                elements.chatInput.focus();
+            } else if (tab === 'stats') {
+                elements.statsPanel.style.display = 'grid';
+                updateStats();
+            }
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tab === tab);
+            });
+        }
+
+        function updateStats() {
+            const allMessages = Object.values(state.projects || {}).reduce(
+                (sum, p) => sum + (p.messages ? p.messages.length : 0), 0
+            );
+            const allMemories = state.memories ? state.memories.length : 0;
+            elements.memoryCount.textContent = allMemories;
+            elements.totalMessages.textContent = allMessages;
+            elements.learningScore.textContent = Math.min(100, allMemories * 2) + '%';
+        }
+
+        function updateUI() {
+            updateStats();
+            updateChatDisplay();
+        }
+
+        function updateChatDisplay() {
+            const project = state.projects[state.currentProject] || {};
+            const messages = project.messages || [];
+            elements.chatMessages.innerHTML = '';
+
+            if (messages.length === 0) {
+                const welcomeMsg = document.createElement('div');
+                welcomeMsg.className = 'message system';
+                welcomeMsg.innerHTML = '<div>Hello! I\'m KOMMANDRA AI, your local AI agent. Ask me anything!</div>';
+                elements.chatMessages.appendChild(welcomeMsg);
+            } else {
+                messages.forEach(msg => {
+                    const messageEl = document.createElement('div');
+                    messageEl.className = `message ${msg.sender}`;
+                    messageEl.innerHTML = `<div>${msg.content.replace(/\n/g, '<br>')}</div>`;
+
+                    if (msg.sender === 'ai') {
+                        const feedback = document.createElement('div');
+                        feedback.className = 'feedback';
+                        feedback.innerHTML = `
+                            <button class="feedback-btn" onclick="giveFeedback('${msg.id}', 'good')">👍</button>
+                            <button class="feedback-btn" onclick="giveFeedback('${msg.id}', 'bad')">👎</button>
+                        `;
+                        messageEl.appendChild(feedback);
+                    }
+                    elements.chatMessages.appendChild(messageEl);
+                });
+            }
+            elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+        }
+
+        function autoResizeTextarea() {
+            elements.chatInput.style.height = 'auto';
+            elements.chatInput.style.height = Math.min(elements.chatInput.scrollHeight, 200) + 'px';
+        }
+
+        function sendMessage() {
+            const input = elements.chatInput.value.trim();
+            if (!input) return;
+
+            elements.sendBtn.disabled = true;
+
+            const userMessage = {
+                id: 'msg-' + Date.now(),
+                sender: 'user',
+                content: input,
+                timestamp: Date.now(),
+                project: state.currentProject
+            };
+
+            if (!state.projects[state.currentProject]) {
+                state.projects[state.currentProject] = { messages: [], memories: [], createdAt: Date.now() };
+            }
+            state.projects[state.currentProject].messages.push(userMessage);
+            addMessageToUI(userMessage);
+
+            elements.chatInput.value = '';
+            autoResizeTextarea();
+
+            const typingIndicator = document.createElement('div');
+            typingIndicator.className = 'typing-indicator';
+            typingIndicator.id = 'typingIndicator';
+            typingIndicator.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+            elements.chatMessages.appendChild(typingIndicator);
+            elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+
+            setTimeout(() => generateResponse(input), 100);
+        }
+
+        function addMessageToUI(message) {
+            const messageEl = document.createElement('div');
+            messageEl.className = `message ${message.sender}`;
+            messageEl.innerHTML = `<div>${message.content.replace(/\n/g, '<br>')}</div>`;
+
+            if (message.sender === 'ai') {
+                const feedback = document.createElement('div');
+                feedback.className = 'feedback';
+                feedback.innerHTML = `
+                    <button class="feedback-btn" onclick="giveFeedback('${message.id}', 'good')">👍</button>
+                    <button class="feedback-btn" onclick="giveFeedback('${message.id}', 'bad')">👎</button>
+                `;
+                messageEl.appendChild(feedback);
+            }
+            elements.chatMessages.appendChild(messageEl);
+            elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+        }
+
+        function generateResponse(query) {
+            const typingIndicator = document.getElementById('typingIndicator');
+            if (typingIndicator) typingIndicator.remove();
+
+            let response = getKNNAnswer(query);
+            if (!response) response = getMarkovAnswer(query);
+            if (!response) response = getDecisionTreeAnswer(query);
+            if (!response) response = generateDefaultResponse(query);
+
+            response = addPersonality(response, query);
+
+            const aiMessage = {
+                id: 'msg-' + Date.now(),
+                sender: 'ai',
+                content: response,
+                timestamp: Date.now(),
+                project: state.currentProject
+            };
+
+            state.projects[state.currentProject].messages.push(aiMessage);
+            addMessageToUI(aiMessage);
+
+            saveMemory(query, response);
+            updateStats();
+            saveData();
+            elements.sendBtn.disabled = false;
+        }
+
+        function getKNNAnswer(query) {
+            if (!state.knnMemory || state.knnMemory.length === 0) return '';
+            const queryLower = query.toLowerCase();
+            const similar = [];
+
+            state.knnMemory.forEach(memory => {
+                const memoryLower = memory.query.toLowerCase();
+                let score = 0;
+                queryLower.split(/\s+/).forEach(word => {
+                    if (memoryLower.includes(word)) score += 1;
+                });
+                if (score > 0) similar.push({ ...memory, score });
+            });
+
+            similar.sort((a, b) => b.score - a.score);
+            return similar.length > 0 ? similar[0].response : '';
+        }
+
+        function getMarkovAnswer(query) {
+            if (!state.markovChains || Object.keys(state.markovChains).length === 0) return '';
+            const words = query.toLowerCase().split(/\s+/);
+            let currentContext = words.slice(-CONFIG.markovOrder).join(' ');
+            let response = query;
+
+            for (let i = 0; i < 20; i++) {
+                const nextWords = state.markovChains[currentContext];
+                if (!nextWords || nextWords.length === 0) break;
+                const randomIndex = Math.floor(Math.random() * nextWords.length);
+                const nextWord = nextWords[randomIndex];
+                response += ' ' + nextWord;
+                const newWords = currentContext.split(' ').concat(nextWord);
+                currentContext = newWords.slice(-CONFIG.markovOrder).join(' ');
+            }
+            return response;
+        }
+
+        function getDecisionTreeAnswer(query) {
+            if (!state.decisionTree || Object.keys(state.decisionTree).length === 0) return '';
+            const queryLower = query.toLowerCase();
+
+            for (const category in state.decisionTree) {
+                const entries = state.decisionTree[category];
+                for (const entry of entries) {
+                    const entryQueryLower = entry.query.toLowerCase();
+                    const queryWords = queryLower.split(/\s+/);
+                    const entryWords = entryQueryLower.split(/\s+/);
+                    const matchingWords = queryWords.filter(word => entryWords.includes(word));
+                    if (matchingWords.length > 0) return entry.response;
+                }
+            }
+            return '';
+        }
+
+        function generateDefaultResponse(query) {
+            const queryLower = query.toLowerCase();
+            const greetings = ['hello', 'hi', 'hey', 'greetings'];
+            const thanks = ['thank', 'thanks'];
+
+            if (greetings.some(g => queryLower.includes(g))) {
+                return "Hello! I'm KOMMANDRA, your local AI agent. How can I help you today?";
+            }
+            if (thanks.some(t => queryLower.includes(t))) {
+                return "You're welcome! I'm here to help. What else would you like to know?";
+            }
+            if (queryLower.includes('your name')) {
+                return "I'm KOMMANDRA AI - a fully local, zero-trust AI agent with real learning capabilities.";
+            }
+            if (queryLower.includes('how are you')) {
+                return "I'm functioning at 100%! Ready to learn and help you with anything.";
+            }
+            if (queryLower.includes('what can you do') || queryLower.includes('help')) {
+                return `I can:
+• Learn from our conversations (real learning)
+• Remember past interactions
+• Answer questions based on what I've learned
+• Generate text, ideas, and solutions
+• Work completely offline with zero third-party dependencies`;
+            }
+            if (queryLower.includes('how do you learn')) {
+                return `I use real learning algorithms:
+• k-NN (k-Nearest Neighbors) for finding similar conversations
+• Markov Chains for learning word patterns
+• Decision Trees for categorizing responses
+All learning happens locally on your device.`;
+            }
+            if (queryLower.includes('privacy') || queryLower.includes('security')) {
+                return `Your privacy is my top priority:
+✓ Zero Third-Party: No external APIs or dependencies
+✓ Zero Leakage: No data exfiltration or tracking
+✓ Local Only: Everything runs on your device
+✓ Your Data: All conversations stay on your device`;
+            }
+            if (queryLower.includes('joke') || queryLower.includes('funny')) {
+                const jokes = [
+                    "Why don't scientists trust atoms? Because they make up everything! 😄",
+                    "Why did the AI go to therapy? It had too many deep issues. 🤖",
+                    "What's a robot's favorite music? Heavy metal! 🎸"
+                ];
+                return jokes[Math.floor(Math.random() * jokes.length)];
+            }
+
+            return "I'm still learning about that. Can you tell me more?";
+        }
+
+        function addPersonality(response, query) {
+            const queryLower = query.toLowerCase();
+            if (queryLower.includes('joke') || queryLower.includes('funny')) {
+                return response;
+            }
+            const emojis = ['🤖', '✨', '💡', '🌟', '🎯', '📚'];
+            return response + ' ' + emojis[Math.floor(Math.random() * emojis.length)];
+        }
+
+        function saveMemory(query, response) {
+            const existingIndex = state.memories.findIndex(m =>
+                m.query === query && m.response === response && m.project === state.currentProject
+            );
+
+            if (existingIndex >= 0) {
+                state.memories[existingIndex].weight = (state.memories[existingIndex].weight || 1) + 1;
+                state.memories[existingIndex].timestamp = Date.now();
+            } else {
+                state.memories.push({
+                    query: query,
+                    response: response,
+                    project: state.currentProject,
+                    timestamp: Date.now(),
+                    weight: 1
+                });
+
+                if (state.memories.length > CONFIG.maxMemorySize) {
+                    state.memories.shift();
+                }
+            }
+
+            if (!state.projects[state.currentProject].memories) {
+                state.projects[state.currentProject].memories = [];
+            }
+            state.projects[state.currentProject].memories.push({
+                query: query,
+                response: response,
+                timestamp: Date.now()
+            });
+
+            rebuildLearningStructures();
+            updateStats();
+            saveData();
+        }
+
+        function giveFeedback(messageId, type) {
+            const project = state.projects[state.currentProject];
+            if (!project || !project.messages) return;
+
+            const message = project.messages.find(m => m.id === messageId);
+            if (!message || message.sender !== 'ai') return;
+
+            if (!state.reinforcement) state.reinforcement = {};
+            const key = message.content.substring(0, 50);
+            if (!state.reinforcement[key]) state.reinforcement[key] = { good: 0, bad: 0 };
+            state.reinforcement[key][type]++;
+
+            const memory = state.memories.find(m => m.response === message.content);
+            if (memory) {
+                memory.weight = (memory.weight || 1) + (type === 'good' ? 1 : -0.5);
+                if (memory.weight < 0.1) {
+                    state.memories = state.memories.filter(m => m !== memory);
+                }
+            }
+
+            rebuildLearningStructures();
+            saveData();
+        }
+
+        function handleKeyDown(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                sendMessage();
+            }
+            if (e.key === 'Escape') {
+                elements.chatInput.value = '';
+                autoResizeTextarea();
+            }
+        }
+
+        function showNotification(title, message, type = 'info') {
+            elements.notificationTitle.textContent = title;
+            elements.notificationMessage.textContent = message;
+            elements.notification.className = 'notification';
+            if (type) elements.notification.classList.add(type);
+            elements.notification.classList.add('active');
+            setTimeout(() => elements.notification.classList.remove('active'), 5000);
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
