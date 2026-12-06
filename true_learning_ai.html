@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>True Learning AI - No Apps Needed</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; }
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 15px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+        }
+        .header h1 { font-size: 1.8em; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 0.95em; }
+        .chat-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .messages {
+            height: 400px;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+            position: relative;
+        }
+        .user {
+            background: #e3f2fd;
+            margin-left: auto;
+            border-bottom-right-radius: 5px;
+        }
+        .ai {
+            background: white;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .system {
+            background: #fff3e0;
+            margin-right: auto;
+            font-size: 0.9em;
+            padding: 8px 12px;
+        }
+        .input-area {
+            display: flex;
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+        .input-area input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            outline: none;
+            font-size: 16px;
+        }
+        .input-area input:focus {
+            border-color: #667eea;
+        }
+        .input-area button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            padding: 12px 20px;
+            margin-left: 10px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .feedback {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding: 10px;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+        .feedback button {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+        }
+        .stats {
+            text-align: center;
+            padding: 12px;
+            color: white;
+            opacity: 0.9;
+            font-size: 0.85em;
+            margin-top: 10px;
+        }
+        .tool-buttons {
+            display: flex;
+            gap: 10px;
+            padding: 10px 20px;
+            flex-wrap: wrap;
+            background: white;
+            border-top: 1px solid #eee;
+        }
+        .tool-btn {
+            background: white;
+            border: 2px solid #667eea;
+            color: #667eea;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .tool-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+        .typing {
+            color: #666;
+            font-style: italic;
+            padding: 10px 20px;
+            display: none;
+        }
+        .memory-item {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+            font-style: italic;
+        }
+        @media (max-width: 600px) {
+            .messages { height: 300px; }
+            .message { max-width: 90%; }
+            .tool-buttons { padding: 8px 15px; }
+            .tool-btn { padding: 6px 12px; font-size: 13px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧠 True Learning AI</h1>
+            <p>Remembers everything. Learns from you. No apps, no LLM, no internet.</p>
+        </div>
+
+        <div class="chat-container">
+            <div class="messages" id="messages"></div>
+
+            <div class="typing" id="typing">Thinking...</div>
+
+            <div class="feedback" id="feedback" style="display: none;">
+                <button onclick="giveFeedback('good')" title="Good response">👍</button>
+                <button onclick="giveFeedback('bad')" title="Bad response">👎</button>
+            </div>
+
+            <div class="tool-buttons">
+                <button class="tool-btn" onclick="useTool('datetime', {action: 'now'})">📅 Time</button>
+                <button class="tool-btn" onclick="useTool('datetime', {action: 'date'})">📆 Date</button>
+                <button class="tool-btn" onclick="useTool('calculator', {expression: '2+2'})">➕ Calculate</button>
+                <button class="tool-btn" onclick="teachFact()">🎓 Teach Me</button>
+                <button class="tool-btn" onclick="addRule()">➕ Add Rule</button>
+                <button class="tool-btn" onclick="clearMemory()">🗑️ Clear</button>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="userInput" placeholder="Type your message..." autocomplete="off" onkeypress="handleKey(event)">
+                <button onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+
+        <div class="stats" id="stats">Loading...</div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // TRUE LEARNING AI SYSTEM
+        // Combines: k-NN (memory) + Markov chains (patterns) + Decision trees (classification)
+        // =========================================================================
+
+        // Load data from localStorage
+        const STORAGE_KEY = 'trueLearningAI';
+
+        let memory = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+            conversations: [],
+            facts: {},
+            rules: {},
+            markov: { chains: {}, order: 2 },
+            feedback: { good: {}, bad: {} },
+            stats: { totalConversations: 0, learnedFacts: 0, learnedRules: 0 }
+        };
+
+        // Save memory to localStorage
+        function saveMemory() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(memory));
+            updateStats();
+        }
+
+        // Update statistics display
+        function updateStats() {
+            const statsEl = document.getElementById('stats');
+            statsEl.textContent = `💬 ${memory.stats.totalConversations} conversations | 🧠 ${memory.stats.learnedFacts} facts | 📚 ${memory.stats.learnedRules} rules`;
+        }
+
+        // =========================================================================
+        // 1. MEMORY SYSTEM (k-Nearest Neighbors)
+        // =========================================================================
+
+        function findSimilarConversations(input, k = 3) {
+            const inputText = input.toLowerCase();
+            const inputWords = new Set(inputText.split(/\s+/).filter(w => w.length > 2));
+
+            const similarities = memory.conversations.map(conv => {
+                const convText = conv.user.toLowerCase();
+                const convWords = convText.split(/\s+/).filter(w => w.length > 2);
+                const matches = convWords.filter(w => inputWords.has(w)).length;
+                return { conv, score: matches };
+            }).sort((a, b) => b.score - a.score);
+
+            return similarities.slice(0, k).filter(s => s.score > 0);
+        }
+
+        // =========================================================================
+        // 2. PATTERN LEARNING (Markov Chains)
+        // =========================================================================
+
+        const markov = memory.markov;
+
+        function addToMarkov(text) {
+            const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+            for (let i = 0; i < words.length - markov.order; i++) {
+                const key = words.slice(i, i + markov.order).join(' ');
+                const next = words[i + markov.order];
+                if (!markov.chains[key]) markov.chains[key] = [];
+                if (!markov.chains[key].includes(next)) {
+                    markov.chains[key].push(next);
+                }
+            }
+        }
+
+        function generateFromMarkov(seed, maxLength = 15) {
+            const words = seed.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+            if (words.length === 0) return "";
+
+            let current = words.slice(-markov.order).join(' ');
+            let result = [...words];
+
+            for (let i = 0; i < maxLength; i++) {
+                if (!markov.chains[current]) break;
+                const nextWords = markov.chains[current];
+                const next = nextWords[Math.floor(Math.random() * nextWords.length)];
+                result.push(next);
+                current = result.slice(-markov.order).join(' ');
+            }
+
+            return result.join(' ');
+        }
+
+        // =========================================================================
+        // 3. DECISION TREES (Classification)
+        // =========================================================================
+
+        const decisionTree = {
+            greetings: ['hello', 'hi', 'hey', 'greetings', 'hey there', 'good morning', 'good evening'],
+            questions: ['what', 'how', 'why', 'when', 'where', 'who', 'which', 'can you', 'could you'],
+            statements: ['i am', 'i like', 'i dislike', 'i think', 'i feel', 'i have', 'i want'],
+            commands: ['do', 'please', 'make', 'create', 'calculate', 'tell me', 'show me'],
+            affirmations: ['yes', 'yeah', 'yep', 'okay', 'sure', 'alright'],
+            negations: ['no', 'not', 'never', 'nope', "don't", "doesn't"]
+        };
+
+        function classifyInput(input) {
+            const text = input.toLowerCase();
+            for (const [category, keywords] of Object.entries(decisionTree)) {
+                if (keywords.some(kw => text.includes(kw))) {
+                    return category;
+                }
+            }
+            return 'unknown';
+        }
+
+        // =========================================================================
+        // 4. REINFORCEMENT LEARNING (Feedback)
+        // =========================================================================
+
+        function giveFeedback(type) {
+            const lastMessage = document.querySelector('.messages .message.ai:last-child');
+            if (lastMessage) {
+                const messageIndex = memory.conversations.length - 1;
+                if (messageIndex >= 0) {
+                    const conv = memory.conversations[messageIndex];
+                    const key = `${conv.user}:${conv.ai}`;
+
+                    if (type === 'good') {
+                        memory.feedback.good[key] = (memory.feedback.good[key] || 0) + 1;
+                    } else {
+                        memory.feedback.bad[key] = (memory.feedback.bad[key] || 0) + 1;
+                    }
+                    saveMemory();
+                }
+            }
+            document.getElementById('feedback').style.display = 'none';
+        }
+
+        function getFeedbackScore(userText, aiText) {
+            const key = `${userText}:${aiText}`;
+            const good = memory.feedback.good[key] || 0;
+            const bad = memory.feedback.bad[key] || 0;
+            return good - bad; // Positive = good, Negative = bad
+        }
+
+        // =========================================================================
+        // 5. RESPONSE GENERATOR (Combines all learning systems)
+        // =========================================================================
+
+        function generateResponse(input) {
+            const p = input.toLowerCase();
+            const category = classifyInput(input);
+
+            // 1. Check for direct fact match
+            for (const [key, value] of Object.entries(memory.facts)) {
+                if (p.includes(key.toLowerCase())) {
+                    return value;
+                }
+            }
+
+            // 2. Check for rule match
+            for (const [pattern, response] of Object.entries(memory.rules)) {
+                if (p.includes(pattern.toLowerCase())) {
+                    return response;
+                }
+            }
+
+            // 3. Use k-NN to find similar conversations
+            const similar = findSimilarConversations(input);
+            if (similar.length > 0) {
+                const bestMatch = similar[0].conv;
+                // Modify the response slightly to avoid repetition
+                const modified = modifyResponse(bestMatch.ai, input);
+                return modified;
+            }
+
+            // 4. Use Markov chains for pattern-based response
+            const markovResponse = generateFromMarkov(input);
+            if (markovResponse && markovResponse !== input.toLowerCase()) {
+                return capitalizeFirst(markovResponse);
+            }
+
+            // 5. Category-based responses
+            switch(category) {
+                case 'greetings':
+                    const greetings = [
+                        "Hello! How can I help you today?",
+                        "Hi there! What's on your mind?",
+                        "Hey! Nice to see you again. 😊",
+                        "Greetings! How are you doing?",
+                        generateFromMarkov(input, 5)
+                    ];
+                    return greetings[Math.floor(Math.random() * greetings.length)];
+
+                case 'questions':
+                    const questions = [
+                        "That's a good question. Let me think about that...",
+                        "I'll do my best to answer that. Based on what we've discussed...",
+                        "Interesting question! Here's what I know...",
+                        generateFromMarkov(input, 10)
+                    ];
+                    return questions[Math.floor(Math.random() * questions.length)];
+
+                case 'statements':
+                    const statements = [
+                        "I see. Tell me more about that.",
+                        "Interesting! What else can you tell me?",
+                        "Got it. Is there anything specific you'd like me to do with that information?",
+                        "That's good to know. How does that make you feel?",
+                        generateFromMarkov(input, 8)
+                    ];
+                    return statements[Math.floor(Math.random() * statements.length)];
+
+                case 'commands':
+                    return "I'll do my best to help with that. What specifically would you like me to do?";
+
+                case 'affirmations':
+                    return "Great! I'm glad you agree. What would you like to do next?";
+
+                case 'negations':
+                    return "I understand. Is there something else I can help you with?";
+
+                default:
+                    return "I'm still learning. Can you rephrase that or ask something else?";
+            }
+        }
+
+        function modifyResponse(original, currentInput) {
+            // Simple modification: add a prefix or change slightly
+            const prefixes = [
+                "Based on our past conversation: ",
+                "From what we discussed earlier: ",
+                "I remember we talked about this: ",
+                "Similar to before: "
+            ];
+
+            const suffixes = [
+                " Does that help?",
+                " Let me know if you need more information.",
+                " What do you think?",
+                ""
+            ];
+
+            const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+            const suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+
+            return prefix + original + suffix;
+        }
+
+        function capitalizeFirst(text) {
+            return text.charAt(0).toUpperCase() + text.slice(1);
+        }
+
+        // =========================================================================
+        // 6. TOOLS
+        // =========================================================================
+
+        const TOOLS = {
+            datetime: {
+                description: "Get current date and time",
+                execute: (args) => {
+                    const now = new Date();
+                    const action = args.action || 'now';
+
+                    if (action === 'now') {
+                        return {
+                            datetime: now.toLocaleString(),
+                            timestamp: now.getTime(),
+                            iso: now.toISOString()
+                        };
+                    } else if (action === 'date') {
+                        return {
+                            date: now.toLocaleDateString(),
+                            year: now.getFullYear(),
+                            month: now.getMonth() + 1,
+                            day: now.getDate()
+                        };
+                    } else if (action === 'time') {
+                        return {
+                            time: now.toLocaleTimeString(),
+                            hour: now.getHours(),
+                            minute: now.getMinutes(),
+                            second: now.getSeconds()
+                        };
+                    }
+                    return { error: "Invalid action" };
+                }
+            },
+            calculator: {
+                description: "Perform mathematical calculations",
+                execute: (args) => {
+                    try {
+                        const expression = args.expression
+                            .replace(/[^0-9+\-*/().,=<>!&|^~ \t\n\r]/g, '')
+                            .replace(/exec|eval|import|from|lambda|__/gi, '');
+
+                        const result = new Function(`return ${expression}`)();
+                        return { expression: args.expression, result: result };
+                    } catch (e) {
+                        return { error: `Invalid expression: ${e.message}` };
+                    }
+                }
+            }
+        };
+
+        function useTool(toolName, args) {
+            const input = document.getElementById('userInput');
+            input.value = `Use tool: ${toolName} with ${JSON.stringify(args)}`;
+            sendMessage();
+        }
+
+        // =========================================================================
+        // 7. TEACHING FUNCTIONS
+        // =========================================================================
+
+        function teachFact() {
+            const fact = prompt("What fact should I remember?\nExample: 'My dog's name is Max'");
+            if (fact) {
+                const keyword = prompt("What keyword should trigger this fact?\nExample: 'dog' or 'dog's name'");
+                if (keyword) {
+                    memory.facts[keyword.toLowerCase()] = fact;
+                    memory.stats.learnedFacts++;
+                    saveMemory();
+                    addMessage(`✅ I'll remember: When you mention "${keyword}", I'll respond: "${fact}"`, false, 'system');
+                }
+            }
+        }
+
+        function addRule() {
+            const pattern = prompt("What pattern should I look for?\nExample: 'tell me a joke'");
+            if (pattern) {
+                const response = prompt("What should I respond with?\nExample: 'Why did the chicken cross the road?'");
+                if (response) {
+                    memory.rules[pattern.toLowerCase()] = response;
+                    memory.stats.learnedRules++;
+                    saveMemory();
+                    addMessage(`✅ New rule: When you say "${pattern}", I'll respond: "${response}"`, false, 'system');
+                }
+            }
+        }
+
+        function clearMemory() {
+            if (confirm("Are you sure you want to clear all memory? This cannot be undone.")) {
+                memory = {
+                    conversations: [],
+                    facts: {},
+                    rules: {},
+                    markov: { chains: {}, order: 2 },
+                    feedback: { good: {}, bad: {} },
+                    stats: { totalConversations: 0, learnedFacts: 0, learnedRules: 0 }
+                };
+                saveMemory();
+                addMessage("🧹 All memory cleared. Starting fresh!", false, 'system');
+            }
+        }
+
+        // =========================================================================
+        // 8. CHAT FUNCTIONS
+        // =========================================================================
+
+        function addMessage(text, isUser = false, type = 'ai') {
+            const messages = document.getElementById('messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type} ${isUser ? 'user' : 'ai'}`;
+
+            if (type === 'system') {
+                messageDiv.className = 'message system';
+            }
+
+            messageDiv.textContent = text;
+            messages.appendChild(messageDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function handleKey(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Show typing indicator
+            document.getElementById('typing').style.display = 'block';
+            document.getElementById('feedback').style.display = 'none';
+            input.value = '';
+
+            // Add user message
+            addMessage(text, true);
+
+            // Generate and add AI response
+            setTimeout(() => {
+                const response = generateResponse(text);
+
+                // Add AI message
+                addMessage(response, false);
+
+                // Store conversation
+                memory.conversations.push({ user: text, ai: response });
+                memory.stats.totalConversations++;
+                saveMemory();
+
+                // Learn from input
+                addToMarkov(text);
+                addToMarkov(response);
+
+                // Show feedback buttons
+                setTimeout(() => {
+                    document.getElementById('feedback').style.display = 'flex';
+                    document.getElementById('typing').style.display = 'none';
+                }, 500);
+
+                updateStats();
+            }, 500);
+        }
+
+        // Initialize
+        window.onload = function() {
+            // Welcome message
+            addMessage("👋 Hello! I'm your True Learning AI. I remember everything we discuss and learn from our conversations. Ask me anything, or use the tools below to teach me new things!", false);
+
+            // Focus input
+            document.getElementById('userInput').focus();
+
+            // Update stats
+            updateStats();
+        };
+    </script>
+</body>
+</html>
